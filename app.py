@@ -51,7 +51,7 @@ if "aviso" in st.session_state:
 gastos, dependencias = cargar()
 
 # ---------- Formulario ----------
-quien = st.radio("¿Quién registra?", ["Tablet 1", "Tablet 2"], horizontal=True)
+quien = st.radio("¿Quién registra?", ["Camilo", "Laura"], horizontal=True)
 
 with st.form("nuevo_gasto", clear_on_submit=True):
     st.subheader("Nuevo gasto")
@@ -84,11 +84,15 @@ total = df["valor"].sum() if not df.empty else 0.0
 st.metric("Total gastado", dinero(total))
 
 if not df.empty:
-    st.subheader("Por dependencia")
+    st.subheader("Gasto por dependencia")
     resumen = (df.groupby("dependencia")["valor"].sum()
                  .sort_values(ascending=False).reset_index())
-    resumen["valor"] = resumen["valor"].map(dinero)
-    st.dataframe(resumen.rename(columns={"dependencia": "Dependencia", "valor": "Total"}),
+    # Gráfico de barras: una barra por dependencia
+    st.bar_chart(resumen.set_index("dependencia")["valor"])
+    # Tabla con los mismos totales
+    tabla_res = resumen.copy()
+    tabla_res["valor"] = tabla_res["valor"].map(dinero)
+    st.dataframe(tabla_res.rename(columns={"dependencia": "Dependencia", "valor": "Total"}),
                  hide_index=True)
 
     st.subheader("Gastos registrados")
