@@ -166,11 +166,41 @@ else:
 # ---------- Detalle de gastos ----------
 st.subheader("Gasto por dependencia")
 if not fg.empty:
-    resumen = fg.groupby("dependencia")["valor"].sum().sort_values(ascending=False).reset_index()
-    st.bar_chart(resumen.set_index("dependencia")["valor"])
-    t = resumen.copy()
-    t["valor"] = t["valor"].map(dinero)
-    st.dataframe(t.rename(columns={"dependencia": "Dependencia", "valor": "Total"}), hide_index=True)
+    def detalle(g):
+        mayor = g.loc[g["valor"].idxmax()]
+        ultimo = g.loc[g["fecha"].idxmax()]
+        por_p = g.groupby("registrado_por")["valor"].sum()
+        return pd.Series({
+            "Total": g["valor"].sum(),
+            "Gastos": len(g),
+            "Promedio": g["valor"].mean(),
+            "Camilo": por_p.get("Camilo", 0.0),
+            "Laura": por_p.get("Laura", 0.0),
+            "Mayor gasto": f'{dinero(mayor["valor"])} · {mayor["descripcion"] or "sin descripción"}',
+            "Último gasto": f'{ultimo["fecha"]:%Y-%m-%d} · {dinero(ultimo["valor"])} · {ultimo["descripcion"] or "sin descripción"}',
+        })
+
+    resumen = (fg.groupby("dependencia")[fg.columns.tolist()].apply(detalle)
+                 .sort_values("Total", ascending=False).reset_index())
+    # Al pasar el cursor (o tocar) una barra aparece el detalle de esa dependencia
+    barras = alt.Chart(resumen).mark_bar().encode(
+        x=alt.X("dependencia:N", sort=None, title="Dependencia", axis=alt.Axis(labelAngle=-40)),
+        y=alt.Y("Total:Q", title="Total gastado"),
+        tooltip=[
+            alt.Tooltip("dependencia:N", title="Dependencia"),
+            alt.Tooltip("Total:Q", format=",.0f"),
+            alt.Tooltip("Gastos:Q", title="N.º de gastos"),
+            alt.Tooltip("Promedio:Q", format=",.0f"),
+            alt.Tooltip("Camilo:Q", title="Camilo", format=",.0f"),
+            alt.Tooltip("Laura:Q", title="Laura", format=",.0f"),
+            alt.Tooltip("Mayor gasto:N"),
+            alt.Tooltip("Último gasto:N"),
+        ],
+    )
+    st.altair_chart(barras, use_container_width=True)
+    t = resumen[["dependencia", "Total", "Gastos"]].copy()
+    t["Total"] = t["Total"].map(dinero)
+    st.dataframe(t.rename(columns={"dependencia": "Dependencia"}), hide_index=True)
 else:
     st.info("No hay gastos con este filtro.")
 
